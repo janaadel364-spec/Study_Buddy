@@ -1,0 +1,144 @@
+
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Study Buddy 🌍</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;padding:20px;font-family:Arial,sans-serif;background:#f3f0ff;color:#292344}
+header{text-align:center;padding:20px}
+h1{color:#7055b8}
+.card{background:white;border-radius:18px;padding:20px;margin:15px auto;max-width:550px;box-shadow:0 4px 15px #0000000d}
+select,input{width:100%;padding:13px;border:1px solid #ddd;border-radius:10px;margin:8px 0;font-size:16px}
+button{border:0;border-radius:10px;padding:12px 18px;background:#7859bd;color:white;font-size:15px;cursor:pointer;margin:4px}
+.info{background:#f4f0ff;padding:12px;border-radius:10px;margin-top:10px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+#clock{text-align:center;font-size:38px;font-weight:bold;margin:20px}
+li{padding:10px;border-bottom:1px solid #eee}
+li button{float:left}
+</style>
+</head>
+<body>
+<header>
+<h1>🌍 Study Buddy ✈️</h1>
+<p>ذاكري، اكتشفي العالم، وحققي أهدافك!</p>
+</header>
+
+<section class="card">
+<h2>🌎 اكتشفي وجهتك</h2>
+<label>اختاري المدينة:</label>
+<select id="place" onchange="showPlace()">
+<option value="paris">🇫🇷 باريس - فرنسا</option>
+<option value="london">🇬🇧 لندن - إنجلترا</option>
+<option value="rome">🇮🇹 روما - إيطاليا</option>
+<option value="istanbul">🇹🇷 إسطنبول - تركيا</option>
+<option value="tokyo">🇯🇵 طوكيو - اليابان</option>
+<option value="dubai">🇦🇪 دبي - الإمارات</option>
+<option value="newyork">🇺🇸 نيويورك - أمريكا</option>
+</select>
+<div class="info">
+<h2 id="city">باريس 🇫🇷</h2>
+<div class="grid">
+<p>القارة: <b id="continent">أوروبا</b></p>
+<p>العاصمة: <b id="capital">باريس</b></p>
+<p>اللغة: <b id="language">الفرنسية</b></p>
+<p>العملة: <b id="currency">اليورو</b></p>
+</div>
+<p>🏛️ أشهر معلم: <b id="landmark">برج إيفل</b></p>
+<p>💡 هل تعرفين؟</p>
+<p id="fact">يمر نهر السين في قلب باريس.</p>
+</div>
+</section>
+
+<section class="card">
+<h2>✈️ رحلة المذاكرة</h2>
+<p>مدة الرحلة التقديرية:</p>
+<h3 id="duration">4 ساعات و45 دقيقة</h3>
+<div id="clock">04:45:00</div>
+<button onclick="startTimer()">ابدئي الرحلة ✈️</button>
+<button onclick="pauseTimer()">إيقاف مؤقت</button>
+<button onclick="resetTimer()">إعادة</button>
+<p id="status">الطيارة جاهزة للإقلاع!</p>
+</section>
+
+<section class="card">
+<h2>📚 مهامي الدراسية</h2>
+<input id="task" placeholder="اكتبي المهمة اللي عايزة تخلصيها">
+<button onclick="addTask()">إضافة مهمة +</button>
+<ul id="tasks"></ul>
+</section>
+
+<script>
+const places={
+paris:{city:"باريس 🇫🇷",continent:"أوروبا",capital:"باريس",language:"الفرنسية",currency:"اليورو",landmark:"برج إيفل",fact:"يمر نهر السين في قلب باريس.",seconds:17100},
+london:{city:"لندن 🇬🇧",continent:"أوروبا",capital:"لندن",language:"الإنجليزية",currency:"الجنيه الإسترليني",landmark:"بيغ بن",fact:"يمر نهر التايمز بوسط لندن.",seconds:19200},
+rome:{city:"روما 🇮🇹",continent:"أوروبا",capital:"روما",language:"الإيطالية",currency:"اليورو",landmark:"الكولوسيوم",fact:"تقع دولة الفاتيكان المستقلة داخل روما.",seconds:11700},
+istanbul:{city:"إسطنبول 🇹🇷",continent:"أوروبا وآسيا",capital:"أنقرة",language:"التركية",currency:"الليرة التركية",landmark:"آيا صوفيا",fact:"تقع إسطنبول على قارتي أوروبا وآسيا.",seconds:8100},
+tokyo:{city:"طوكيو 🇯🇵",continent:"آسيا",capital:"طوكيو",language:"اليابانية",currency:"الين",landmark:"برج طوكيو",fact:"اليابان أرخبيل يتكون من آلاف الجزر.",seconds:41400},
+dubai:{city:"دبي 🇦🇪",continent:"آسيا",capital:"أبوظبي",language:"العربية",currency:"الدرهم",landmark:"برج خليفة",fact:"الإمارات تتكون من سبع إمارات.",seconds:11400},
+newyork:{city:"نيويورك 🇺🇸",continent:"أمريكا الشمالية",capital:"واشنطن العاصمة",language:"الإنجليزية",currency:"الدولار",landmark:"تمثال الحرية",fact:"نيويورك تتكون من خمسة أحياء رئيسية.",seconds:45000}
+};
+
+let total=17100,left=17100,timer=null;
+
+function showPlace(){
+const p=places[document.getElementById("place").value];
+document.getElementById("city").textContent=p.city;
+document.getElementById("continent").textContent=p.continent;
+document.getElementById("capital").textContent=p.capital;
+document.getElementById("language").textContent=p.language;
+document.getElementById("currency").textContent=p.currency;
+document.getElementById("landmark").textContent=p.landmark;
+document.getElementById("fact").textContent=p.fact;
+document.getElementById("duration").textContent=Math.floor(p.seconds/3600)+" ساعات و"+Math.floor(p.seconds%3600/60)+" دقيقة";
+total=p.seconds;
+resetTimer();
+}
+
+function updateClock(){
+let h=Math.floor(left/3600);
+let m=Math.floor((left%3600)/60);
+let s=left%60;
+document.getElementById("clock").textContent=
+[h,m,s].map(x=>String(x).padStart(2,"0")).join(":");
+}
+
+function startTimer(){
+if(timer||left<=0)return;
+document.getElementById("status").textContent="رحلتك بدأت! ✈️";
+timer=setInterval(()=>{
+left--;
+updateClock();
+if(left<=0){
+clearInterval(timer);timer=null;
+document.getElementById("status").textContent="وصلتي! أحسنتِ 🎉";
+}
+},1000);
+}
+function pauseTimer(){
+clearInterval(timer);timer=null;
+document.getElementById("status").textContent="استراحة قصيرة ☕";
+}
+function resetTimer(){
+pauseTimer();left=total;updateClock();
+document.getElementById("status").textContent="الطيارة جاهزة للإقلاع!";
+}
+
+function addTask(){
+const input=document.getElementById("task");
+if(!input.value.trim())return;
+const li=document.createElement("li");
+li.textContent=input.value;
+const btn=document.createElement("button");
+btn.textContent="تم ✓";
+btn.onclick=()=>{li.style.textDecoration="line-through";btn.remove()};
+li.appendChild(btn);
+document.getElementById("tasks").appendChild(li);
+input.value="";
+}
+updateClock();
+</script>
+</body>
+</html>

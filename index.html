@@ -146,6 +146,28 @@ label{font-size:13px;color:var(--muted)}
   .card{padding:15px}
   h1{font-size:23px}
 }
+  
+.task-info{flex:1;min-width:0}
+.task-info small{display:block;color:var(--muted);margin-top:5px}
+.task-actions{display:flex;gap:5px}
+.task-actions button{padding:8px 10px}
+.priority{
+  display:inline-block;
+  font-size:11px;
+  padding:4px 8px;
+  border-radius:20px;
+  margin-top:6px;
+  background:var(--bg);
+  border:1px solid var(--line);
+}
+.priority.Urgent{color:#D9534F}
+.priority.Important{color:#B17A00}
+.priority.Normal{color:var(--green)}
+.completed .task-name{
+  text-decoration:line-through;
+  opacity:.55;
+}
+
 </style>
 </head>
 <body>
@@ -203,21 +225,28 @@ label{font-size:13px;color:var(--muted)}
   <button class="primary-btn" onclick="showPage('planner')">View Full Planner →</button>
 </section>
 
+
 <section class="page" id="planner">
   <h1>My Planner</h1>
   <p class="subtitle">Organize your study days.</p>
+
   <div class="card">
-    <div class="section-title">My Tasks</div>
-    <div id="taskList" class="empty">No tasks yet. Add your first task!</div>
-    <label>Task name</label>
+    <div class="section-title" id="formTitle">Add a New Task</div>
+
+    <label>Task name / Subject</label>
     <input id="taskInput" placeholder="e.g. Chemistry lesson">
+
     <div class="row">
       <div>
         <label>Day</label>
         <select id="taskDay">
-          <option>Saturday</option><option>Sunday</option>
-          <option>Monday</option><option>Tuesday</option>
-          <option>Wednesday</option><option>Thursday</option><option>Friday</option>
+          <option>Saturday</option>
+          <option>Sunday</option>
+          <option>Monday</option>
+          <option>Tuesday</option>
+          <option>Wednesday</option>
+          <option>Thursday</option>
+          <option>Friday</option>
         </select>
       </div>
       <div>
@@ -225,9 +254,27 @@ label{font-size:13px;color:var(--muted)}
         <input id="taskTime" type="time">
       </div>
     </div>
-    <button class="primary-btn" onclick="addTask()">+ Add Task</button>
+
+    <label>Duration (minutes)</label>
+    <input id="taskDuration" type="number" min="1" placeholder="e.g. 90">
+
+    <label>Priority</label>
+    <select id="taskPriority">
+      <option value="Normal">Normal</option>
+      <option value="Important">Important</option>
+      <option value="Urgent">Urgent</option>
+    </select>
+
+    <button class="primary-btn" id="saveTaskBtn" onclick="addTask()">+ Add Task</button>
+    <button class="secondary-btn" id="cancelEditBtn" onclick="cancelEdit()" style="display:none">Cancel</button>
+  </div>
+
+  <div class="card">
+    <div class="section-title">My Tasks</div>
+    <div id="taskList" class="empty">No tasks yet. Add your first task!</div>
   </div>
 </section>
+
 
 <section class="page" id="ari">
   <h1>Meet Ari ✦</h1>
@@ -312,6 +359,7 @@ label{font-size:13px;color:var(--muted)}
 </div>
 
 <script>
+
 function showPage(id,btn){
   document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
   document.getElementById(id).classList.add('active');
@@ -324,49 +372,203 @@ function showPage(id,btn){
   document.getElementById('pageTitle').textContent=names[id];
   document.getElementById('sidebar').classList.remove('open');
 }
-function toggleMenu(){document.getElementById('sidebar').classList.toggle('open')}
-function toggleDark(){document.body.classList.toggle('dark')}
+
+function toggleMenu(){
+  document.getElementById('sidebar').classList.toggle('open');
+}
+
+function toggleDark(){
+  document.body.classList.toggle('dark');
+}
+
+const STORAGE_KEY='studyBuddyTasks';
 let tasks=[];
+let editingIndex=null;
+
+try{
+  const saved=localStorage.getItem(STORAGE_KEY);
+  tasks=saved?JSON.parse(saved):[];
+  if(!Array.isArray(tasks))tasks=[];
+}catch(error){
+  tasks=[];
+}
+
+function saveTasks(){
+  try{
+    localStorage.setItem(STORAGE_KEY,JSON.stringify(tasks));
+  }catch(error){
+    alert('Could not save tasks on this device.');
+  }
+}
+
+function escapeHTML(value){
+  return String(value).replace(/[&<>"']/g,char=>({
+    '&':'&amp;',
+    '<':'&lt;',
+    '>':'&gt;',
+    '"':'&quot;',
+    "'":'&#39;'
+  })[char]);
+}
+
 function renderTasks(){
   const list=document.getElementById('taskList');
   const home=document.getElementById('homeTasks');
-  const html=tasks.length?tasks.map((t,i)=>`
-    <div class="task">
-      <input type="checkbox" ${t.done?'checked':''} onchange="completeTask(${i},this.checked)">
-      <div style="flex:1">${t.name}<small>${t.day} · ${t.time||'Time not set'}</small></div>
-      <button class="secondary-btn" onclick="deleteTask(${i})">×</button>
-    </div>`).join(''):'<div class="empty">No tasks yet. Add your first task!</div>';
+
+  const days=['Saturday','Sunday','Monday','Tuesday','Wednesday','Thursday','Friday'];
+
+  const sorted=[...tasks].sort((a,b)=>{
+    const dayDiff=days.indexOf(a.day)-days.indexOf(b.day);
+    if(dayDiff!==0)return dayDiff;
+    return (a.time||'').localeCompare(b.time||'');
+  });
+
+  const html=sorted.length?sorted.map(t=>{
+    const i=tasks.indexOf(t);
+    return `
+      <div class="task ${t.done?'completed':''}">
+        <input type="checkbox" ${t.done?'checked':''}
+          onchange="completeTask(${i},this.checked)">
+        <div class="task-info">
+          <div class="task-name">${escapeHTML(t.name)}</div>
+          <small>${escapeHTML(t.day)} · ${escapeHTML(t.time||'Time not set')} · ${Number(t.duration)||0} min</small>
+          <span class="priority ${t.priority||'Normal'}">${escapeHTML(t.priority||'Normal')}</span>
+        </div>
+        <div class="task-actions">
+          <button class="secondary-btn" onclick="editTask(${i})">Edit</button>
+          <button class="secondary-btn" onclick="deleteTask(${i})">×</button>
+        </div>
+      </div>`;
+  }).join(''):'<div class="empty">No tasks yet. Add your first task!</div>';
+
   list.innerHTML=html;
-  home.innerHTML=tasks.length?html:'Your tasks will appear here.';
+
+  const today=new Date().toLocaleDateString('en-US',{weekday:'long'});
+  const todayTasks=tasks.filter(t=>t.day===today);
+
+  home.innerHTML=todayTasks.length
+    ?todayTasks.map(t=>`
+      <div class="task ${t.done?'completed':''}">
+        <span>${t.done?'✓':'○'}</span>
+        <div class="task-info">
+          <div class="task-name">${escapeHTML(t.name)}</div>
+          <small>${escapeHTML(t.time||'Time not set')} · ${Number(t.duration)||0} min</small>
+        </div>
+      </div>`).join('')
+    :'No tasks planned for today.';
+
   const done=tasks.filter(t=>t.done).length;
   document.getElementById('doneCount').textContent=done+' / '+tasks.length;
   document.getElementById('progressDone').textContent=done;
+
+  const percent=tasks.length?Math.round(done/tasks.length*100):0;
+  document.querySelector('#progress .grid .card:nth-child(2) .stat-number').textContent=percent+'%';
+  document.querySelector('#progress .progress span').style.width=percent+'%';
 }
+
 function addTask(){
-  const input=document.getElementById('taskInput');
-  if(!input.value.trim()){alert('Please enter a task name.');return}
-  tasks.push({name:input.value.trim(),day:document.getElementById('taskDay').value,time:document.getElementById('taskTime').value,done:false});
-  input.value='';renderTasks();
+  const name=document.getElementById('taskInput').value.trim();
+  const day=document.getElementById('taskDay').value;
+  const time=document.getElementById('taskTime').value;
+  const duration=document.getElementById('taskDuration').value;
+  const priority=document.getElementById('taskPriority').value;
+
+  if(!name){
+    alert('Please enter a task name.');
+    return;
+  }
+
+  if(!duration||Number(duration)<1){
+    alert('Please enter a valid duration.');
+    return;
+  }
+
+  const task={name,day,time,duration:Number(duration),priority,done:false};
+
+  if(editingIndex!==null){
+    task.done=tasks[editingIndex].done;
+    tasks[editingIndex]=task;
+    editingIndex=null;
+  }else{
+    tasks.push(task);
+  }
+
+  saveTasks();
+  cancelEdit();
+  renderTasks();
 }
-function completeTask(i,value){tasks[i].done=value;renderTasks()}
-function deleteTask(i){tasks.splice(i,1);renderTasks()}
+
+function completeTask(i,value){
+  if(!tasks[i])return;
+  tasks[i].done=value;
+  saveTasks();
+  renderTasks();
+}
+
+function deleteTask(i){
+  if(!confirm('Delete this task?'))return;
+  tasks.splice(i,1);
+  if(editingIndex===i)cancelEdit();
+  else if(editingIndex!==null&&editingIndex>i)editingIndex--;
+  saveTasks();
+  renderTasks();
+}
+
+function editTask(i){
+  const t=tasks[i];
+  if(!t)return;
+
+  document.getElementById('taskInput').value=t.name;
+  document.getElementById('taskDay').value=t.day;
+  document.getElementById('taskTime').value=t.time||'';
+  document.getElementById('taskDuration').value=t.duration||'';
+  document.getElementById('taskPriority').value=t.priority||'Normal';
+
+  editingIndex=i;
+  document.getElementById('formTitle').textContent='Edit Task';
+  document.getElementById('saveTaskBtn').textContent='Save Changes';
+  document.getElementById('cancelEditBtn').style.display='inline-block';
+  window.scrollTo({top:0,behavior:'smooth'});
+}
+
+function cancelEdit(){
+  editingIndex=null;
+  document.getElementById('formTitle').textContent='Add a New Task';
+  document.getElementById('saveTaskBtn').textContent='+ Add Task';
+  document.getElementById('cancelEditBtn').style.display='none';
+  document.getElementById('taskInput').value='';
+  document.getElementById('taskTime').value='';
+  document.getElementById('taskDuration').value='';
+  document.getElementById('taskPriority').value='Normal';
+}
+
 function sendMessage(){
   const input=document.getElementById('chatInput');
   if(!input.value.trim())return;
+
   const chat=document.getElementById('chat');
   const msg=document.createElement('div');
-  msg.className='message user';msg.textContent=input.value;
+  msg.className='message user';
+  msg.textContent=input.value;
   chat.appendChild(msg);
+
   const reply=document.createElement('div');
-  reply.className='message';reply.textContent="Thanks for sharing! The full Ari assistant will be connected in a later stage.";
-  chat.appendChild(reply);input.value='';
+  reply.className='message';
+  reply.textContent="Thanks for sharing! The full Ari assistant will be connected in a later stage.";
+  chat.appendChild(reply);
+
+  input.value='';
 }
+
 function countryInfo(){
   const country=document.getElementById('country').value;
   document.getElementById('countryInfo').textContent=country?
-  country+' selected. City details, geography and travel information will be added in a later stage.':
-  'Select a country to see its information.';
+    country+' selected. City details, geography and travel information will be added in a later stage.':
+    'Select a country to see its information.';
 }
+
+renderTasks();
+
 </script>
 </body>
 </html>

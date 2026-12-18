@@ -212,7 +212,7 @@ label{font-size:13px;color:var(--muted)}
     <div class="card">
       <div class="stat-icon streak">🔥</div>
       <div class="stat-label">Current streak</div>
-      <div class="stat-number">0 days</div>
+      <div class="stat-number" id="streakCount">0 days</div>
     </div>
   </div>
   <div class="card">
@@ -501,8 +501,26 @@ function addTask(){
 
 function completeTask(i,value){
   if(!tasks[i])return;
+
   tasks[i].done=value;
+
+  if(value){
+    const days=JSON.parse(localStorage.getItem('completedDays')||'[]');
+    const d=new Date();
+    const today=[
+      d.getFullYear(),
+      String(d.getMonth()+1).padStart(2,'0'),
+      String(d.getDate()).padStart(2,'0')
+    ].join('-');
+
+    if(!days.includes(today)){
+      days.push(today);
+      localStorage.setItem('completedDays',JSON.stringify(days));
+    }
+  }
+
   saveTasks();
+  updateStreak();
   renderTasks();
 }
 
@@ -568,7 +586,43 @@ function countryInfo(){
     'Select a country to see its information.';
 }
 
-renderTasks();
+function updateStreak(){
+  const days=JSON.parse(localStorage.getItem('completedDays')||'[]');
+  const dates=[...new Set(days)].sort().reverse();
+
+  let streak=0;
+  let check=new Date();
+  check.setHours(0,0,0,0);
+
+  const format=d=>{
+    const y=d.getFullYear();
+    const m=String(d.getMonth()+1).padStart(2,'0');
+    const day=String(d.getDate()).padStart(2,'0');
+    return `${y}-${m}-${day}`;
+  };
+
+  const today=format(check);
+  const yesterday=new Date(check);
+  yesterday.setDate(yesterday.getDate()-1);
+  const yesterdayKey=format(yesterday);
+
+  if(dates[0]!==today && dates[0]!==yesterdayKey){
+    document.getElementById('streakCount').textContent='0 days';
+    return;
+  }
+
+  if(dates[0]===yesterdayKey) check=yesterday;
+
+  while(dates.includes(format(check))){
+    streak++;
+    check.setDate(check.getDate()-1);
+  }
+
+  document.getElementById('streakCount').textContent=streak+' days';
+}
+
+updateStreak();
+  renderTasks();
 
 </script>
 </body>

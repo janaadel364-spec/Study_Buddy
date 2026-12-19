@@ -458,14 +458,28 @@ function renderTasks(){
       </div>`).join('')
     :'No tasks planned for today.';
 
+
   const done=tasks.filter(t=>t.done).length;
   document.getElementById('doneCount').textContent=done+' / '+tasks.length;
-  document.getElementById('progressDone').textContent=done;
 
-  const percent=tasks.length?Math.round(done/tasks.length*100):0;
+  const weekAgo=Date.now()-(7*24*60*60*1000);
+
+  const weeklyDone=tasks.filter(t=>
+    t.done &&
+    t.completedAt &&
+    new Date(t.completedAt).getTime()>=weekAgo
+  ).length;
+
+  document.getElementById('progressDone').textContent=weeklyDone;
+
+  const percent=tasks.length?
+    Math.round(weeklyDone/tasks.length*100):0;
+
   document.querySelector('#progress .grid .card:nth-child(2) .stat-number').textContent=percent+'%';
+
   document.querySelector('#progress .progress span').style.width=percent+'%';
 }
+
 
 function addTask(){
   const name=document.getElementById('taskInput').value.trim();
@@ -486,36 +500,54 @@ function addTask(){
 
   const task={name,day,time,duration:Number(duration),priority,done:false};
 
-  if(editingIndex!==null){
-    task.done=tasks[editingIndex].done;
-    tasks[editingIndex]=task;
-    editingIndex=null;
-  }else{
-    tasks.push(task);
-  }
+if(editingIndex!==null){
+  task.done=tasks[editingIndex].done;
+  task.completedAt=tasks[editingIndex].completedAt||null;
+  tasks[editingIndex]=task;
+  editingIndex=null;
+}else{
+  tasks.push(task);
+}
 
   saveTasks();
   cancelEdit();
   renderTasks();
 }
 
+
 function completeTask(i,value){
   if(!tasks[i])return;
 
   tasks[i].done=value;
 
+  const d=new Date();
+  const today=[
+    d.getFullYear(),
+    String(d.getMonth()+1).padStart(2,'0'),
+    String(d.getDate()).padStart(2,'0')
+  ].join('-');
+
   if(value){
+    tasks[i].completedAt=d.toISOString();
+
     const days=JSON.parse(localStorage.getItem('completedDays')||'[]');
-    const d=new Date();
-    const today=[
-      d.getFullYear(),
-      String(d.getMonth()+1).padStart(2,'0'),
-      String(d.getDate()).padStart(2,'0')
-    ].join('-');
 
     if(!days.includes(today)){
       days.push(today);
       localStorage.setItem('completedDays',JSON.stringify(days));
+    }
+  }else{
+    tasks[i].completedAt=null;
+
+    const otherCompletedToday=tasks.some(t=>
+      t.done && t.completedAt &&
+      t.completedAt.slice(0,10)===today
+    );
+
+    if(!otherCompletedToday){
+      const days=JSON.parse(localStorage.getItem('completedDays')||'[]');
+      const updated=days.filter(day=>day!==today);
+      localStorage.setItem('completedDays',JSON.stringify(updated));
     }
   }
 
